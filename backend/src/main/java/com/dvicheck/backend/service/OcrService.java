@@ -33,7 +33,7 @@ public class OcrService {
         VisionRequest body = new VisionRequest(List.of(
                 new AnnotateImageRequest(
                         new ImagePayload(stripDataUriPrefix(imageBase64)),
-                        List.of(new Feature("TEXT_DETECTION"))
+                        List.of(new Feature("DOCUMENT_TEXT_DETECTION")) // Day 40: dense/long receipts (same price as TEXT_DETECTION)
                 )
         ));
 

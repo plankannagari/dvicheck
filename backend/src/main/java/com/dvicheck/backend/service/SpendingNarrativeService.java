@@ -1,16 +1,8 @@
 package com.dvicheck.backend.service;
 
 import com.dvicheck.backend.util.LogSafe;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import okhttp3.MediaType;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.RequestBody;
-import okhttp3.Response;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -25,8 +17,6 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 public class SpendingNarrativeService {
 
-    private static final String GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
-    private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
     private static final String FALLBACK_NARRATIVE =
         "Your weekly spending summary is ready. Check your top items below.";
 
@@ -38,14 +28,7 @@ public class SpendingNarrativeService {
         Do not use bullet points. Plain conversational sentences only.
         Do not mention app names or refer to yourself as an AI.""";
 
-    @Value("${app.google.gemini.api-key}")
-    private String apiKey;
-
-    @Value("${app.google.gemini.model}")
-    private String model;
-
-    private final ObjectMapper objectMapper;
-    private final OkHttpClient httpClient = new OkHttpClient();
+    private final GeminiClient geminiClient;
     private final Map<String, String> narrativeCache = new ConcurrentHashMap<>();
 
     public String generateNarrative(NarrativeContext ctx, UUID userId, LocalDate weekStart) {
@@ -56,6 +39,11 @@ public class SpendingNarrativeService {
         }
 
         String narrative = fetchNarrative(ctx);
+        if (narrative == null) {
+            // Day 40: don't cache a failure — the next visit retries instead of being stuck on
+            // the fallback for the rest of the week
+            return FALLBACK_NARRATIVE;
+        }
         narrativeCache.put(cacheKey, narrative);
         return narrative;
     }
@@ -68,48 +56,18 @@ public class SpendingNarrativeService {
         try {
             String userPrompt = buildUserPrompt(ctx);
 
-            // No responseMimeType here (unlike GeminiReceiptParser/GeminiItemAnalyser) — this
-            // call produces free-form prose, not JSON, so forcing application/json would fight
-            // the output we actually want.
-            Map<String, Object> requestBody = Map.of(
-                "generationConfig", Map.of("temperature", 0),
-                "systemInstruction", Map.of("parts", List.of(Map.of("text", SYSTEM_PROMPT))),
-                "contents", List.of(Map.of("parts", List.of(Map.of("text", userPrompt))))
-            );
-            String json = objectMapper.writeValueAsString(requestBody);
-
-            String url = GEMINI_API_BASE + model + ":generateContent?key=" + apiKey;
-
-            Request request = new Request.Builder()
-                .url(url)
-                .addHeader("content-type", "application/json")
-                .post(RequestBody.create(json, JSON))
-                .build();
-
-            try (Response response = httpClient.newCall(request).execute()) {
-                if (!response.isSuccessful() || response.body() == null) {
-                    log.warn("Gemini API call failed, status={}", response.code());
-                    return FALLBACK_NARRATIVE;
-                }
-
-                String responseBody = response.body().string();
-                JsonNode root = objectMapper.readTree(responseBody);
-                String text = root.path("candidates").path(0).path("content")
-                    .path("parts").path(0).path("text").asText();
-
-                if (text.isBlank()) {
-                    log.warn("Gemini returned an empty narrative");
-                    return FALLBACK_NARRATIVE;
-                }
-
-                String narrative = text.trim();
-                log.info("SpendingNarrativeService: generated narrative ({} chars)", narrative.length());
-                return narrative;
-            }
+            // Day 40: shared GeminiClient — thinking OFF, 5 s connect / 20 s per call, key in a header,
+            // truncated output throws. Prose, not JSON, so jsonResponse=false.
+            // 2048, not ~400: with a system prompt this model sometimes thinks anyway (600-900 tokens,
+            // measured Day 40) and thinking shares the output cap.
+            String text = geminiClient.generate(SYSTEM_PROMPT, userPrompt, 0, 2048, false, 0);
+            String narrative = text.trim();
+            log.info("SpendingNarrativeService: generated narrative ({} chars)", narrative.length());
+            return narrative;
         } catch (Exception e) {
             // scrubbed: parse errors quote the model output (receipt items); URLs may carry ?key=
             log.warn("SpendingNarrativeService failed", LogSafe.scrubbed(e));
-            return FALLBACK_NARRATIVE;
+            return null;
         }
     }
 
