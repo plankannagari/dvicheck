@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -55,6 +56,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiErrorResponse> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
         return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Image must be smaller than 10MB");
+    }
+
+    // Day 40: malformed / missing JSON body was a 500 via the catch-all. The exception message
+    // quotes the input (phone, OTP, ...) so it is never returned or logged.
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Request body is missing or not valid JSON");
     }
 
     @ExceptionHandler(AccessDeniedException.class)
