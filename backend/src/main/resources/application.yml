@@ -4,6 +4,13 @@ spring:
 
   # Day 39: no committed defaults — every environment supplies these. Local values live in the
   # git-ignored application-local.yml; tests use src/test/resources/application-test.yml.
+  # Day 40: receipt uploads. Spring's default was 1 MB per file, so BillScanController's own
+  # 10 MB check never ran and bigger photos got a 500. Over the limit -> 400 (GlobalExceptionHandler).
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB    # image + storeName/billType/purchaseDate fields
+
   datasource:
     url: ${DB_URL}              # JDBC form: jdbc:postgresql://host:port/db
     username: ${DB_USERNAME}
@@ -26,6 +33,10 @@ spring:
 
 server:
   port: 8080
+  tomcat:
+    # Read (and discard) up to this much of a rejected upload so the client gets the 400 JSON
+    # instead of a reset connection. Tomcat's default is 2 MB.
+    max-swallow-size: 20MB
 
 management:
   endpoints:
@@ -92,6 +103,12 @@ app:
     # Pro weekly AI coach (Day 35). enabled=false skips the job entirely (no AI calls, no pushes).
     enabled: true
     cron: "0 0 14 * * MON"      # Monday 14:00 UTC
+    zone: UTC
+  reminder:
+    # Sunday "weekly insights are ready" push (Day 13; configurable since Day 40).
+    # Railway: APP_REMINDER_ENABLED=false switches it off, APP_REMINDER_CRON / APP_REMINDER_ZONE re-time it.
+    enabled: true
+    cron: "0 0 19 * * SUN"      # Sunday 19:00 in the zone below
     zone: UTC
   referral:
     # Day 37 — bound by ReferralProperties (@ConfigurationProperties). enabled=false pauses redemption.

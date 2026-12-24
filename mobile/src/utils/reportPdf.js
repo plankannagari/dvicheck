@@ -5,6 +5,7 @@ import * as Sharing from 'expo-sharing';
 import * as SecureStore from 'expo-secure-store';
 
 import { API_BASE_URL } from '../config/env';
+import { refreshAccessToken } from '../api/apiClient';
 import { navigate, navigationRef } from '../navigation/navigationRef';
 import useToastStore from '../store/toastStore';
 import { track, EVENTS } from '../analytics/analytics';
@@ -39,12 +40,18 @@ export async function downloadAndShareMonthlyPdf(month) {
   const target = `${FileSystem.cacheDirectory}dvicheck-${month}.pdf`;
 
   // Same source and key as apiClient's request interceptor; header only, never the URL
-  const token = await SecureStore.getItemAsync('access_token');
-  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const download = async (token) => FileSystem.downloadAsync(
+    url, target, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
 
   let res;
   try {
-    res = await FileSystem.downloadAsync(url, target, { headers });
+    res = await download(await SecureStore.getItemAsync('access_token'));
+    // downloadAsync bypasses axios, so do apiClient's refresh-and-retry here (Day 40)
+    if (res.status === 401) {
+      await FileSystem.deleteAsync(res.uri, { idempotent: true }).catch(() => {});
+      const fresh = await refreshAccessToken().catch(() => undefined);
+      if (fresh) res = await download(fresh);
+    }
   } catch (err) {
     console.warn('downloadAndShareMonthlyPdf: download failed', err);
     await FileSystem.deleteAsync(target, { idempotent: true }).catch(() => {});

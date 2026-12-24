@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -80,6 +81,12 @@ public class UserService {
     public User findOrCreateByPhone(String phone) {
         return userRepository.findByPhone(phone)
                 .orElseGet(() -> userRepository.save(User.builder().phone(phone).build()));
+    }
+
+    /** For auth paths that must answer 401 (not 404) when the user is gone. */
+    @Transactional(readOnly = true)
+    public Optional<User> findOptionalById(UUID id) {
+        return userRepository.findById(id);
     }
 
     @Transactional(readOnly = true)

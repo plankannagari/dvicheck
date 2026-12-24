@@ -34,7 +34,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         String token = header.substring(7);
 
-        if (jwtService.isTokenValid(token)) {
+        // Access tokens only: a refresh token (30 days) must never authenticate an API call
+        if (jwtService.isValidAccessToken(token)) {
             UUID userId = jwtService.extractUserId(token);
             var authentication = new UsernamePasswordAuthenticationToken(userId.toString(), null, List.of());
             SecurityContextHolder.getContext().setAuthentication(authentication);

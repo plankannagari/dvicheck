@@ -11,6 +11,7 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -29,6 +30,10 @@ public class NotificationService {
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
     private final OkHttpClient httpClient = new OkHttpClient();
+
+    // Kill switch for the Sunday reminder (APP_REMINDER_ENABLED=false on Railway)
+    @Value("${app.reminder.enabled:true}")
+    private boolean reminderEnabled;
 
     public void sendNotification(String pushToken, String title, String body) {
         sendNotification(pushToken, title, body, Map.of());
@@ -66,8 +71,12 @@ public class NotificationService {
         }
     }
 
-    @Scheduled(cron = "0 0 19 * * SUN")
+    @Scheduled(cron = "${app.reminder.cron}", zone = "${app.reminder.zone}")
     public void sendWeeklyInsightsReminder() {
+        if (!reminderEnabled) {
+            log.info("Weekly insights reminder: disabled (app.reminder.enabled=false), skipping");
+            return;
+        }
         List<User> users = userRepository.findByPushTokenIsNotNullAndNotificationsEnabledTrue();
         log.info("Sending weekly insights reminder to {} users", users.size());
         for (User user : users) {

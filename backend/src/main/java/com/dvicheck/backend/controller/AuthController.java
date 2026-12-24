@@ -2,6 +2,7 @@ package com.dvicheck.backend.controller;
 
 import com.dvicheck.backend.dto.ApiResponse;
 import com.dvicheck.backend.dto.AuthResponse;
+import com.dvicheck.backend.dto.RefreshTokenRequest;
 import com.dvicheck.backend.dto.SendOtpRequest;
 import com.dvicheck.backend.dto.VerifyOtpRequest;
 import com.dvicheck.backend.service.AuthService;
@@ -30,5 +31,11 @@ public class AuthController {
     public ResponseEntity<ApiResponse<AuthResponse>> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
         AuthResponse authResponse = authService.verifyOtp(request.phone(), request.otp());
         return ResponseEntity.ok(ApiResponse.ok(authResponse));
+    }
+
+    // Public (no access token needed — it has usually just expired). Day 40.
+    @PostMapping("/refresh")
+    public ResponseEntity<ApiResponse<AuthResponse>> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(authService.refresh(request.refreshToken())));
     }
 }

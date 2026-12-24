@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
@@ -57,6 +58,24 @@ public class AuthService {
         String refreshToken = jwtService.generateRefreshToken(user.getId());
         log.info("User authenticated: {}", user.getId());
         return new AuthResponse(accessToken, refreshToken, user.getId(), user.getPhone(), user.getOnboardingCompleted());
+    }
+
+    /**
+     * Swap a valid REFRESH token for a new access + refresh pair (Day 40). The refresh token
+     * is rotated, so an active user stays signed in; 30 days of inactivity still ends the
+     * session. Any problem (expired, tampered, an access token, deleted user) is the same
+     * 401 so callers can't tell which check failed. Tokens are never logged.
+     */
+    @Transactional(readOnly = true)
+    public AuthResponse refresh(String refreshToken) {
+        UUID userId = jwtService.userIdFromRefreshToken(refreshToken)
+                .orElseThrow(DvicheckException::unauthorized);
+        User user = userService.findOptionalById(userId)
+                .orElseThrow(DvicheckException::unauthorized);
+        return new AuthResponse(
+                jwtService.generateToken(user.getId()),
+                jwtService.generateRefreshToken(user.getId()),
+                user.getId(), user.getPhone(), user.getOnboardingCompleted());
     }
 
     private String maskPhone(String phone) {
