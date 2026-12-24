@@ -1,9 +1,5 @@
-// NOTE: 'localhost' only works from a simulator on the same Mac. For a physical
-// phone on Expo Go, this must be your machine's LAN IP (e.g. via `ipconfig getifaddr en0`)
-// and the phone must be on the same Wi-Fi network as the backend.
-export const API_BASE_URL = __DEV__
-  ? 'http://192.168.1.220:8080/api'
-  : 'https://your-production-url.railway.app/api';
+// API_BASE_URL lives in src/config/env.js (Day 39) — set via mobile/.env, never hard-coded.
+export { API_BASE_URL } from '../config/env';
 
 export const APP_NAME = 'dvicheck';
 export const APP_VERSION = '0.1.0';

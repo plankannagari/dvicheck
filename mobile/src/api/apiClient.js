@@ -1,7 +1,7 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
-import { API_BASE_URL } from '../constants';
+import { API_BASE_URL } from '../config/env';
 import { navigate, navigationRef } from '../navigation/navigationRef';
 import useToastStore from '../store/toastStore';
 import { track, EVENTS, proGateFeature } from '../analytics/analytics';

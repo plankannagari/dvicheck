@@ -4,7 +4,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as SecureStore from 'expo-secure-store';
 
-import { API_BASE_URL } from '../constants';
+import { API_BASE_URL } from '../config/env';
 import { navigate, navigationRef } from '../navigation/navigationRef';
 import useToastStore from '../store/toastStore';
 import { track, EVENTS } from '../analytics/analytics';
