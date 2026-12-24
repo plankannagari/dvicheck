@@ -24,4 +24,5 @@ mobile/.env.local
 # Secrets — NEVER commit these
 *.pem
 *secret*
-application-prod.yml
+# application-prod.yml is committed on purpose (Day 39): it holds only ${ENV_VAR} placeholders.
+# Real production secrets live in Railway Variables, never in a file.

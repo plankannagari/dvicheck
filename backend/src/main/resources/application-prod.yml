@@ -1,0 +1,58 @@
+# Production profile (Day 39) — activated on Railway with SPRING_PROFILES_ACTIVE=prod.
+# Loaded ON TOP of application.yml: only what differs in production lives here.
+# No secrets in this file. Every secret comes from a Railway env var; ProductionConfigCheck
+# refuses to start if one is missing, blank, a placeholder, or the DB points at localhost.
+
+server:
+  port: ${PORT:8080}                 # Railway injects PORT
+  shutdown: graceful                 # finish in-flight requests on redeploy
+  forward-headers-strategy: framework  # trust X-Forwarded-* from Railway's proxy (https redirects for /admin)
+
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  # Railway's Postgres plugin provides PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD.
+  # (Its DATABASE_URL is postgresql://… — not a JDBC URL, so it is not used.)
+  datasource:
+    url: jdbc:postgresql://${PGHOST}:${PGPORT}/${PGDATABASE}
+    username: ${PGUSER}
+    password: ${PGPASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate             # Flyway owns the schema; Hibernate only checks it
+    show-sql: false
+    # open-in-view deliberately left at the default (same as dev) — changing it only in
+    # prod could break lazy loads that dev never exercises.
+    properties:
+      hibernate:
+        format_sql: false
+
+  flyway:
+    enabled: true
+    clean-disabled: true             # never allow flyway clean against production
+    baseline-on-migrate: false       # the prod DB starts empty; a non-empty unknown DB must fail, not be baselined
+    validate-on-migrate: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health              # ONLY health — never env/beans/configprops/heapdump
+  endpoint:
+    health:
+      show-details: never            # {"status":"UP"} only, no DB/disk details
+      probes:
+        enabled: true                # /actuator/health/liveness and /readiness
+
+app:
+  auth:
+    dev-mode: false                  # explicit; DevModeSafetyCheck refuses to start if this is ever true here
+
+logging:
+  level:
+    root: WARN
+    com.dvicheck: INFO
+    org.flywaydb: INFO               # migration lines at startup
+    org.springframework.boot.web.embedded.tomcat: INFO   # "Tomcat started on port …"
