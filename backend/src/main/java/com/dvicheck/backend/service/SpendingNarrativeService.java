@@ -1,5 +1,6 @@
 package com.dvicheck.backend.service;
 
+import com.dvicheck.backend.util.LogSafe;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -106,7 +107,8 @@ public class SpendingNarrativeService {
                 return narrative;
             }
         } catch (Exception e) {
-            log.warn("SpendingNarrativeService failed", e);
+            // scrubbed: parse errors quote the model output (receipt items); URLs may carry ?key=
+            log.warn("SpendingNarrativeService failed", LogSafe.scrubbed(e));
             return FALLBACK_NARRATIVE;
         }
     }

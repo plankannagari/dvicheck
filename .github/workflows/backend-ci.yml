@@ -1,0 +1,128 @@
+name: backend-ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    # BackendApplicationTests and ProRuleAgreementTest load a Spring context against a real
+    # Postgres (Flyway migrates the empty CI database first). Every other test is plain
+    # JUnit + Mockito. No real secrets: src/test/resources/application-test.yml supplies
+    # dummy values, and no test calls an external API.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: dvicheck_ci
+          POSTGRES_USER: dvicheck_ci
+          POSTGRES_PASSWORD: dvicheck_ci   # throwaway, exists only inside this job
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dvicheck_ci -d dvicheck_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/dvicheck_ci
+      DB_USERNAME: dvicheck_ci
+      DB_PASSWORD: dvicheck_ci
+      TZ: UTC
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Verify
+        run: ./mvnw -B verify
+
+  # Builds backend/Dockerfile exactly as Railway will, then starts the container with the
+  # prod profile against a throwaway Postgres and requires /actuator/health = UP.
+  # All secrets are dummies: the app only needs them to start, nothing external is called.
+  docker-image:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: dvicheck_ci
+          POSTGRES_USER: dvicheck_ci
+          POSTGRES_PASSWORD: dvicheck_ci   # throwaway, exists only inside this job
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dvicheck_ci -d dvicheck_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          tags: dvicheck-backend:ci
+          load: true
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Start container (prod profile)
+        run: |
+          docker run -d --name dvicheck --network host \
+            -e SPRING_PROFILES_ACTIVE=prod \
+            -e PORT=8080 \
+            -e PGHOST=localhost -e PGPORT=5432 -e PGDATABASE=dvicheck_ci \
+            -e PGUSER=dvicheck_ci -e PGPASSWORD=dvicheck_ci \
+            -e PROD_CHECK_ALLOW_LOCAL_DB=true \
+            -e APP_COACH_ENABLED=false \
+            -e JWT_SECRET=ci-dummy-jwt-secret-not-real-0123456789abcdef \
+            -e GOOGLE_VISION_API_KEY=ci-dummy-vision \
+            -e GEMINI_API_KEY=ci-dummy-gemini \
+            -e ANTHROPIC_API_KEY=ci-dummy-anthropic \
+            -e REVENUECAT_WEBHOOK_SECRET=ci-dummy-webhook \
+            -e SUPABASE_URL=https://ci-dummy.supabase.co \
+            -e SUPABASE_ANON_KEY=ci-dummy-anon \
+            dvicheck-backend:ci
+
+      - name: Health must be UP; other actuator paths must be closed
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/actuator/health | grep -q '"status":"UP"'; then
+              echo "health UP after ~$((i * 2))s"; break
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' dvicheck)" != "true" ]; then
+              echo "container exited"; exit 1
+            fi
+            sleep 2
+          done
+          curl -fsS http://localhost:8080/actuator/health | grep -q '"status":"UP"'
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/actuator/env)
+          echo "/actuator/env -> $code"; [ "$code" = "401" ]
+          [ "$(docker exec dvicheck id -u)" != "0" ] && echo "runs as non-root"
+
+      - name: Container logs
+        if: always()
+        run: docker logs dvicheck 2>&1 | tail -n 200 || true

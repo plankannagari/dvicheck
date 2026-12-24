@@ -1,5 +1,6 @@
 package com.dvicheck.backend.service;
 
+import com.dvicheck.backend.util.LogSafe;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -28,7 +29,8 @@ public class ReceiptParser {
 
             return new ParsedReceipt(storeName, items, total);
         } catch (Exception e) {
-            log.error("Failed to parse receipt", e);
+            // scrubbed: number/date parse errors quote fragments of the receipt text
+            log.error("Failed to parse receipt", LogSafe.scrubbed(e));
             return new ParsedReceipt(null, new ArrayList<>(), null);
         }
     }

@@ -1,5 +1,6 @@
 package com.dvicheck.backend.service;
 
+import com.dvicheck.backend.util.LogSafe;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -115,7 +116,8 @@ public class ClaudeReceiptParser {
                 return items;
             }
         } catch (Exception e) {
-            log.warn("ClaudeReceiptParser failed", e);
+            // scrubbed: parse errors quote the model output (receipt items); URLs may carry ?key=
+            log.warn("ClaudeReceiptParser failed", LogSafe.scrubbed(e));
             return fallback(rawOcrText);
         }
     }

@@ -40,9 +40,13 @@ public class DevModeSafetyCheck {
         check(devMode, profiles);
     }
 
+    // Shared with ProductionConfigCheck so both agree on what "production" means
+    static boolean isProduction(String[] activeProfiles) {
+        return Arrays.stream(activeProfiles).anyMatch(p -> PRODUCTION_PROFILES.contains(p.toLowerCase()));
+    }
+
     static void check(boolean devMode, String[] activeProfiles) {
-        boolean production = Arrays.stream(activeProfiles)
-            .anyMatch(p -> PRODUCTION_PROFILES.contains(p.toLowerCase()));
+        boolean production = isProduction(activeProfiles);
         if (devMode && production) {
             throw new IllegalStateException("app.auth.dev-mode must be false in production");
         }

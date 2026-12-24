@@ -32,7 +32,8 @@ public class AuthService {
     public void sendOtp(String phone) {
         if (devMode) {
             devOtpStore.put(phone, DEV_OTP_CODE);
-            log.info("DEV MODE — OTP for {}: {}", phone, DEV_OTP_CODE);
+            // Never log the code or the full number (Day 39). The dev code is fixed and documented.
+            log.info("DEV MODE — OTP requested for phone ending in {}", maskPhone(phone));
             return;
         }
 

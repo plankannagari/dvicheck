@@ -1,5 +1,6 @@
 package com.dvicheck.backend.exception;
 
+import com.dvicheck.backend.util.LogSafe;
 import com.dvicheck.backend.dto.ApiErrorResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -55,7 +56,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleGeneric(Exception ex) {
-        log.error("Unhandled exception", ex);
+        // scrubbed: messages can quote request bodies (phone, OTP) or row values; stack kept
+        log.error("Unhandled exception", LogSafe.scrubbed(ex));
         return error(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Something went wrong. Please try again.");
     }
 

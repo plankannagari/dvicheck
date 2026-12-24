@@ -1,0 +1,24 @@
+# Keep the build context small and secret-free (Day 39)
+target/
+.git
+.gitignore
+.gitattributes
+.idea
+*.iml
+.vscode/
+.DS_Store
+HELP.md
+*.log
+.env
+.env*
+
+# Local secrets — must never reach an image
+src/main/resources/application-local.yml
+*.pem
+*credentials*.json
+*service-account*.json
+*-sa.json
+gcp-*.json
+
+# Stray empty file in the repo root of backend/
+class=cm

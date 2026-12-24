@@ -1,5 +1,6 @@
 package com.dvicheck.backend.service;
 
+import com.dvicheck.backend.util.LogSafe;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -113,7 +114,8 @@ public class GeminiItemAnalyser {
                 return analyses;
             }
         } catch (Exception e) {
-            log.warn("GeminiItemAnalyser failed", e);
+            // scrubbed: parse errors quote the model output (receipt items); URLs may carry ?key=
+            log.warn("GeminiItemAnalyser failed", LogSafe.scrubbed(e));
             return fallback(items);
         }
     }

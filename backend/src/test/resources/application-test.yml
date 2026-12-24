@@ -1,0 +1,30 @@
+# Test profile (Day 39) — activated by @ActiveProfiles("test") on the Spring-context tests.
+# application.yml has no defaults for secrets, so tests supply dummy values here.
+# Test-only: src/test/resources is NOT packaged into the production jar.
+#
+# The DB-backed tests (BackendApplicationTests, ProRuleAgreementTest) need a real Postgres:
+# locally the dev database; in CI override DB_URL / DB_USERNAME / DB_PASSWORD.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/dvicheck_dev}
+    username: ${DB_USERNAME:dvicheck_user}
+    password: ${DB_PASSWORD:dvicheck_pass_dev}
+
+dvicheck:
+  jwt:
+    secret: test-only-jwt-secret-not-for-production-0123456789
+  supabase:
+    url: https://test.invalid
+    anon-key: test-only-anon-key
+  google:
+    vision:
+      api-key: test-only-vision-key
+
+app:
+  revenuecat:
+    webhook-secret: test-only-webhook-secret
+  anthropic:
+    api-key: test-only-anthropic-key
+  google:
+    gemini:
+      api-key: test-only-gemini-key

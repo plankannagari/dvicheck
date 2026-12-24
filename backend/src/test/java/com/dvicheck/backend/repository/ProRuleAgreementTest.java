@@ -1,5 +1,6 @@
 package com.dvicheck.backend.repository;
 
+import org.springframework.test.context.ActiveProfiles;
 import com.dvicheck.backend.model.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ActiveProfiles("test") // dummy secrets from src/test/resources/application-test.yml (Day 39)
 class ProRuleAgreementTest {
 
     @Autowired UserRepository userRepository;

@@ -2,10 +2,12 @@ spring:
   application:
     name: dvicheck-backend
 
+  # Day 39: no committed defaults — every environment supplies these. Local values live in the
+  # git-ignored application-local.yml; tests use src/test/resources/application-test.yml.
   datasource:
-    url: jdbc:postgresql://localhost:5432/dvicheck_dev
-    username: dvicheck_user
-    password: dvicheck_pass_dev
+    url: ${DB_URL}              # JDBC form: jdbc:postgresql://host:port/db
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -25,6 +27,17 @@ spring:
 server:
   port: 8080
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health   # Day 39: never expose anything else; SecurityConfig permits only /actuator/health/**
+      discovery:
+        enabled: false    # no /actuator index page (it would list endpoints to any signed-in user)
+  endpoint:
+    health:
+      show-details: never
+
 logging:
   level:
     com.dvicheck: DEBUG
@@ -32,19 +45,18 @@ logging:
 
 dvicheck:
   jwt:
-    # TODO: override via JWT_SECRET env var in every real environment — this dev default must never reach prod
-    secret: ${JWT_SECRET:dev-only-jwt-secret-change-me-please-32-bytes-min}
+    # Required, no default (Day 39). At least 32 bytes (HS256). ProductionConfigCheck rejects blank/short values in prod.
+    secret: ${JWT_SECRET}
     expiration-ms: 3600000 # 1 hour
     refresh-expiration-ms: 2592000000 # 30 days
   supabase:
-    url: ${SUPABASE_URL:https://dvicheck.supabase.co}
-    # Dev-only placeholder — SupabaseAuthClient is unused while AuthService runs in dev-OTP-stub mode.
-    # Override via env var with a real key before wiring real Supabase calls back in.
-    anon-key: ${SUPABASE_ANON_KEY:placeholder-key}
+    # Used when app.auth.dev-mode=false (real phone OTP). No defaults (Day 39).
+    url: ${SUPABASE_URL}
+    anon-key: ${SUPABASE_ANON_KEY}
   google:
     vision:
       # Real key lives in GOOGLE_VISION_API_KEY (local shell env / Railway env var) — never commit it here.
-      api-key: ${GOOGLE_VISION_API_KEY:}
+      api-key: ${GOOGLE_VISION_API_KEY}
 
 app:
   auth:
@@ -55,10 +67,10 @@ app:
   revenuecat:
     # Shared secret RevenueCat sends back as the Authorization header on every webhook
     # call — set in the RevenueCat dashboard and here via env var, never committed.
-    webhook-secret: ${REVENUECAT_WEBHOOK_SECRET:}
+    webhook-secret: ${REVENUECAT_WEBHOOK_SECRET}
   anthropic:
     # Real key lives in ANTHROPIC_API_KEY (local shell env / Railway env var) — never commit it here.
-    api-key: ${ANTHROPIC_API_KEY:placeholder}
+    api-key: ${ANTHROPIC_API_KEY}
     # claude-sonnet-4-20250514 (the model this project was originally built against) has been
     # retired by Anthropic — verified via direct API call returning 404 not_found_error.
     model: claude-sonnet-5
@@ -66,7 +78,7 @@ app:
   google:
     gemini:
       # Real key lives in GEMINI_API_KEY (local shell env / Railway env var) — never commit it here.
-      api-key: ${GEMINI_API_KEY:placeholder}
+      api-key: ${GEMINI_API_KEY}
       # gemini-1.5-flash is a hard 404 (fully removed). gemini-flash-latest is the current
       # working alias — confirmed via direct API call; it only fails on billing (prepayment
       # credits), not on the model name itself.

@@ -1,5 +1,6 @@
 package com.dvicheck.backend.service;
 
+import com.dvicheck.backend.util.LogSafe;
 import com.dvicheck.backend.dto.PantryItemDto;
 import com.dvicheck.backend.model.Bill;
 import com.dvicheck.backend.model.LineItem;
@@ -52,10 +53,12 @@ public class PantryService {
                 }
 
                 pantryMemoryRepository.save(pantry);
-                log.info("Updated pantry: item={}, lastBought={}", pantry.getItemName(), pantry.getLastBoughtDate());
+                // No item names in logs (Day 39) — they are receipt contents
+                log.debug("Updated pantry entry {} (lastBought={})", pantry.getId(), pantry.getLastBoughtDate());
             }
         } catch (Exception e) {
-            log.warn("Pantry update failed for user={}, bill={}", userId, bill.getId(), e);
+            // scrubbed: constraint errors quote row values (item names)
+            log.warn("Pantry update failed for user={}, bill={}", userId, bill.getId(), LogSafe.scrubbed(e));
         }
     }
 

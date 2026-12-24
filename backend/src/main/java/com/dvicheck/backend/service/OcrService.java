@@ -1,5 +1,6 @@
 package com.dvicheck.backend.service;
 
+import com.dvicheck.backend.util.LogSafe;
 import com.dvicheck.backend.exception.DvicheckException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,7 +45,8 @@ public class OcrService {
                     .retrieve()
                     .body(VisionResponse.class);
         } catch (RestClientException e) {
-            log.error("Vision API call failed", e);
+            // scrubbed: RestClient I/O errors include the request URL, which carries ?key=<API key>
+            log.error("Vision API call failed", LogSafe.scrubbed(e));
             throw DvicheckException.serviceUnavailable("Receipt scanning is temporarily unavailable");
         }
 

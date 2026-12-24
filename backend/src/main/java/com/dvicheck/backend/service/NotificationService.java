@@ -1,5 +1,6 @@
 package com.dvicheck.backend.service;
 
+import com.dvicheck.backend.util.LogSafe;
 import com.dvicheck.backend.model.User;
 import com.dvicheck.backend.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -57,10 +58,11 @@ public class NotificationService {
                 .build();
 
             try (Response response = httpClient.newCall(request).execute()) {
-                log.info("Push notification sent to {}, status={}", pushToken, response.code());
+                // No token in logs (Day 39) — it addresses a device
+                log.info("Push notification sent, status={}", response.code());
             }
         } catch (Exception e) {
-            log.warn("Failed to send push notification to {}", pushToken, e);
+            log.warn("Failed to send push notification: {}", LogSafe.describe(e));
         }
     }
 

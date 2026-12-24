@@ -11,6 +11,8 @@ import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -24,12 +26,18 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        // CORS: deliberately NOT configured (Day 39). The mobile app is native (no CORS) and the
+        // admin page is same-origin, so no origin is ever allowed — never add a wildcard here.
         http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/send-otp", "/api/auth/verify-otp").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+                        // Railway's health check has no token (Day 39). ONLY health: every other
+                        // /actuator path is neither exposed (management.endpoints.web.exposure)
+                        // nor permitted (falls to anyRequest().authenticated()).
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
                         // Can't require a dvicheck JWT here — RevenueCat's servers don't have one.
                         // The webhook-secret check in WebhookController is what protects this instead.
                         .requestMatchers("/api/webhooks/**").permitAll()
@@ -49,5 +57,17 @@ public class SecurityConfig {
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    /**
+     * No username/password users exist — auth is OTP + our own JWT (JwtAuthFilter). Declaring
+     * this stops Spring Boot from creating its default in-memory "user" and printing a
+     * "generated security password" into the (production) log at startup (Day 39).
+     */
+    @Bean
+    public UserDetailsService noPasswordUsers() {
+        return username -> {
+            throw new UsernameNotFoundException("Password login is not supported");
+        };
     }
 }
