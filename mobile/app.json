@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "mobile",
+    "name": "Dvicheck",
     "slug": "mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -14,18 +14,18 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.dvicheck.app"
+      "bundleIdentifier": "com.dvicheck.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#e8622a"
+        "backgroundColor": "#1b1c21"
       },
       "permissions": [
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.CAMERA"
       ],
       "package": "com.dvicheck.app"
     },
@@ -33,17 +33,26 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera to scan receipts."
+          "cameraPermission": "Dvicheck uses your camera to take photos of receipts so it can read the items and prices.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "dvicheck needs photos to upload receipts"
+          "photosPermission": "Dvicheck needs access to your photos so you can choose a receipt picture to scan.",
+          "cameraPermission": "Dvicheck uses your camera to take photos of receipts so it can read the items and prices.",
+          "microphonePermission": false
         }
       ],
       "expo-notifications"

@@ -1,137 +1,49 @@
-#!/usr/bin/env node
-// Standalone asset-generation script. Run manually:
+// Build-time only (never imported by the app):
 //   node scripts/generate-assets.js
-// Never imported by the app — sharp is a devDependency for exactly this reason.
-
+//
+// Day 41: all app icons come from ONE source image, assets/logo-source.png
+// (1024x1024, opaque, artwork inside the middle ~55%). To change the logo,
+// replace that file and re-run this script. Until Day 41 this script drew a
+// hand-built receipt glyph from SVG instead.
+//
+//   icon.png          1024 full-bleed, alpha removed (App Store rejects transparency;
+//                     iOS applies its own rounded mask)
+//   adaptive-icon.png 1024 Android foreground; the source is opaque and its artwork
+//                     sits inside the 66% safe zone, so it is used full-bleed
+//   splash-icon.png   400 rounded tile on transparent (native splash + SplashScreen.js,
+//                     both on the light COLORS.bg background)
+//   favicon.png       48 (web only)
 const path = require('path');
 const sharp = require('sharp');
 
-// Exact values from src/constants/index.js COLORS — confirmed, not placeholders.
-const BG_HEX = '#f5f2ee';
-const INK_HEX = '#1a1612';
-const ACCENT_HEX = '#e8622a';
-
-const ASSETS_DIR = path.join(__dirname, '..', 'assets');
-
-// Receipt glyph defined once in a 200x224 local coordinate system, reused at
-// every output size via a scale/translate transform on the wrapping <g>.
-const GLYPH_W = 200;
-const GLYPH_H = 224;
-const GLYPH_PATH_D = [
-  'M 34 10',
-  'L 166 10',
-  'A 14 14 0 0 1 180 24',
-  'L 180 200',
-  'L 170 214', 'L 160 200', 'L 150 214', 'L 140 200',
-  'L 130 214', 'L 120 200', 'L 110 214', 'L 100 200',
-  'L 90 214', 'L 80 200', 'L 70 214', 'L 60 200',
-  'L 50 214', 'L 40 200', 'L 30 214', 'L 20 200',
-  'L 20 24',
-  'A 14 14 0 0 1 34 10',
-  'Z',
-].join(' ');
-
-// lineColor: contrast color for the 3 internal "text" bars — a pure white
-// line on the white receipt body would be invisible, so these render in
-// ACCENT_HEX against the white body (interpreting "white-on-accent lines" as
-// describing the icon's overall white-glyph-on-accent-background style, not
-// a literal white-on-white line color).
-function glyphGroup({ scale, offsetX, offsetY, bodyColor, lineColor, strokeColor }) {
-  const lines = lineColor
-    ? [58, 90, 122]
-        .map((y) => `<rect x="55" y="${y}" width="90" height="12" rx="6" fill="${lineColor}" />`)
-        .join('')
-    : '';
-  const stroke = strokeColor
-    ? ` stroke="${strokeColor}" stroke-width="3" stroke-opacity="0.15"`
-    : '';
-  return (
-    `<g transform="translate(${offsetX} ${offsetY}) scale(${scale})">` +
-    `<path d="${GLYPH_PATH_D}" fill="${bodyColor}"${stroke} />${lines}</g>`
-  );
-}
-
-function fitScale(targetW, targetH, marginFactor = 1) {
-  return Math.min(targetW / GLYPH_W, targetH / GLYPH_H) * marginFactor;
-}
-
-function glyphOffsets(canvasSize, scale) {
-  const w = GLYPH_W * scale;
-  const h = GLYPH_H * scale;
-  return { offsetX: (canvasSize - w) / 2, offsetY: (canvasSize - h) / 2 };
-}
-
-async function writeAsset(name, size, svg) {
-  const outPath = path.join(ASSETS_DIR, name);
-  await sharp(Buffer.from(svg)).png().toFile(outPath);
-  console.log(`Wrote ${name} (${size}x${size}) -> ${outPath}`);
-}
+const ASSETS = path.join(__dirname, '..', 'assets');
+const SRC = path.join(ASSETS, 'logo-source.png');
+const out = (name) => path.join(ASSETS, name);
 
 async function main() {
-  // 1. icon.png — 1024x1024, full bleed. OS applies its own corner mask, so
-  // the accent background is safe to run edge to edge.
-  {
-    const canvas = 1024;
-    const scale = (canvas * 0.55) / GLYPH_W;
-    const { offsetX, offsetY } = glyphOffsets(canvas, scale);
-    const svg =
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas}" height="${canvas}">` +
-      `<rect width="${canvas}" height="${canvas}" fill="${ACCENT_HEX}" />` +
-      glyphGroup({ scale, offsetX, offsetY, bodyColor: '#ffffff', lineColor: ACCENT_HEX, strokeColor: INK_HEX }) +
-      `</svg>`;
-    await writeAsset('icon.png', canvas, svg);
+  const meta = await sharp(SRC).metadata();
+  if (meta.width !== meta.height || meta.width < 1024) {
+    throw new Error(`logo-source.png must be square and at least 1024px (got ${meta.width}x${meta.height})`);
   }
+  const base = () => sharp(SRC).resize(1024, 1024);
 
-  // 2. adaptive-icon.png — 1024x1024, transparent. Glyph confined to the
-  // center 660x660 (66%) safe zone with an extra 8% margin inside that, since
-  // Android's launcher mask can crop right up to the safe-zone edge.
-  {
-    const canvas = 1024;
-    const safeZone = canvas * 0.66;
-    const scale = fitScale(safeZone, safeZone, 0.92);
-    const { offsetX, offsetY } = glyphOffsets(canvas, scale);
-    const svg =
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas}" height="${canvas}">` +
-      glyphGroup({ scale, offsetX, offsetY, bodyColor: '#ffffff', lineColor: ACCENT_HEX, strokeColor: INK_HEX }) +
-      `</svg>`;
-    await writeAsset('adaptive-icon.png', canvas, svg);
-  }
+  // Flatten onto the logo's own dark corner colour and drop the alpha channel entirely
+  await base().flatten({ background: '#1b1c21' }).removeAlpha().png().toFile(out('icon.png'));
+  await base().flatten({ background: '#1b1c21' }).removeAlpha().png().toFile(out('adaptive-icon.png'));
 
-  // 3. splash-icon.png — 400x400, transparent. Meant to sit via 'contain'
-  // resizeMode against app.json's splash backgroundColor (BG_HEX).
-  {
-    const canvas = 400;
-    const scale = (canvas * 0.55) / GLYPH_W;
-    const { offsetX, offsetY } = glyphOffsets(canvas, scale);
-    const svg =
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas}" height="${canvas}">` +
-      glyphGroup({ scale, offsetX, offsetY, bodyColor: '#ffffff', lineColor: ACCENT_HEX, strokeColor: INK_HEX }) +
-      `</svg>`;
-    await writeAsset('splash-icon.png', canvas, svg);
-  }
+  // Rounded tile (iOS-like corner radius ~22.4%) with transparent corners
+  const size = 400;
+  const r = Math.round(size * 0.224);
+  const mask = Buffer.from(
+    `<svg width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${r}" ry="${r}" fill="#fff"/></svg>`
+  );
+  await sharp(SRC).resize(size, size).ensureAlpha()
+    .composite([{ input: mask, blend: 'dest-in' }])
+    .png().toFile(out('splash-icon.png'));
 
-  // 4. favicon.png — 48x48, full bleed, simplified: no internal lines or
-  // stroke detail, since both would just be noise at this size.
-  {
-    const canvas = 48;
-    const scale = (canvas * 0.6) / GLYPH_W;
-    const { offsetX, offsetY } = glyphOffsets(canvas, scale);
-    const svg =
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas}" height="${canvas}">` +
-      `<rect width="${canvas}" height="${canvas}" fill="${ACCENT_HEX}" />` +
-      glyphGroup({ scale, offsetX, offsetY, bodyColor: '#ffffff', lineColor: null, strokeColor: null }) +
-      `</svg>`;
-    await writeAsset('favicon.png', canvas, svg);
-  }
+  await base().resize(48, 48).flatten({ background: '#1b1c21' }).removeAlpha().png().toFile(out('favicon.png'));
 
-  // BG_HEX is not rasterized into any of these (all glyph canvases are either
-  // accent-filled or transparent) — it's the color the *composite* splash
-  // screen and Android background layer are expected to use, set in app.json
-  // / android-icon-background.png, not baked into these PNGs.
-  void BG_HEX;
+  console.log('Generated icon.png, adaptive-icon.png, splash-icon.png, favicon.png from logo-source.png');
 }
 
-main().catch((err) => {
-  console.error('Asset generation failed:', err);
-  process.exitCode = 1;
-});
+main().catch((e) => { console.error(e.message); process.exit(1); });
