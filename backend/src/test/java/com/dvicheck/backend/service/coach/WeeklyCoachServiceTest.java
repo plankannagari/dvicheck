@@ -1,9 +1,11 @@
 package com.dvicheck.backend.service.coach;
 
+import com.dvicheck.backend.exception.DvicheckException;
 import com.dvicheck.backend.model.User;
 import com.dvicheck.backend.model.WeeklyCoachMessage;
 import com.dvicheck.backend.repository.UserRepository;
 import com.dvicheck.backend.repository.WeeklyCoachMessageRepository;
+import com.dvicheck.backend.service.AccessPolicy;
 import com.dvicheck.backend.service.NotificationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,8 +47,13 @@ class WeeklyCoachServiceTest {
     private final UUID userId = UUID.randomUUID();
 
     private WeeklyCoachService service(boolean enabled) {
+        return service(enabled, true);
+    }
+
+    // monetizationEnabled=true = the original Pro-only coach (existing tests)
+    private WeeklyCoachService service(boolean enabled, boolean monetizationEnabled) {
         return new WeeklyCoachService(coachRepository, userRepository, factsBuilder, generator,
-            notificationService, enabled);
+            notificationService, new AccessPolicy(monetizationEnabled), enabled);
     }
 
     // ---- fixtures ----
@@ -225,5 +232,32 @@ class WeeklyCoachServiceTest {
         service(false).runWeekly(LocalDate.of(2026, 11, 9));
 
         verifyNoInteractions(coachRepository, userRepository, factsBuilder, generator, notificationService);
+    }
+
+    // ---- Day 41: monetization off = coach for everyone who spent that week ----
+
+    @Test
+    void runWeekly_monetizationOff_coachesEveryoneWithBills_notJustPro() {
+        when(userRepository.findUserIdsWithBillsBetween(WEEK, WEEK.plusDays(6))).thenReturn(List.of(userId));
+        readyToGenerate(userId, draft(CoachMessageGenerator.SOURCE_AI));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user(true, TOKEN)));
+
+        service(true, false).runWeekly(LocalDate.of(2026, 11, 9));
+
+        verify(userRepository, never()).findProUserIds(any(Instant.class));
+        verify(generator).generate(any());
+    }
+
+    @Test
+    void getLatestReady_monetizationOff_freeUserIsNotBlocked() {
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user(true, TOKEN)));
+        when(coachRepository.findFirstByUserIdAndStatusOrderByWeekStartDesc(eq(userId), anyString()))
+            .thenReturn(Optional.empty());
+
+        DvicheckException ex = org.junit.jupiter.api.Assertions.assertThrows(DvicheckException.class,
+            () -> service(true, false).getLatestReady(userId));
+
+        // The normal empty state (404), not the Pro gate (402)
+        assertThat(ex.getErrorCode()).isEqualTo("NOT_FOUND");
     }
 }

@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -23,6 +25,9 @@ public class SubscriptionService {
 
     private final UserRepository userRepository;
     private final BillRepository billRepository;
+    private final AccessPolicy accessPolicy;
+
+    private static final DateTimeFormatter RESET_DATE = DateTimeFormatter.ofPattern("MMM d", Locale.US);
 
     @Value("${app.monetization.free-scan-limit}")
     private int freeScanLimit;
@@ -33,7 +38,8 @@ public class SubscriptionService {
      */
     @Transactional(readOnly = true)
     public void assertCanScan(User user) {
-        if (user.isPro()) {
+        // Monetization off (v1.0): the cap applies to EVERYONE, paid/bonus users included
+        if (accessPolicy.skipsScanCap(user)) {
             return;
         }
         // Same server-local month boundary MonthlyReportService uses (LocalDate.now())
@@ -41,6 +47,12 @@ public class SubscriptionService {
             .atStartOfDay(ZoneId.systemDefault()).toInstant();
         long scansThisMonth = billRepository.countBillsCreatedSince(user.getId(), monthStart);
         if (scansThisMonth >= freeScanLimit) {
+            if (!accessPolicy.monetizationEnabled()) {
+                // No mention of Pro or upgrading while there is nothing to buy (App Review)
+                String resets = LocalDate.now().withDayOfMonth(1).plusMonths(1).format(RESET_DATE);
+                throw new DvicheckException("SCAN_LIMIT_REACHED",
+                    "You've used your " + freeScanLimit + " scans this month. They reset on " + resets + ".");
+            }
             throw DvicheckException.proRequired(
                 "You've used your " + freeScanLimit + " free scans this month. " +
                 "Upgrade to Pro for unlimited scanning.");

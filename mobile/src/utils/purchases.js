@@ -2,13 +2,20 @@ import Purchases from 'react-native-purchases';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+// Day 41: started from profileStore once the backend says monetization is on (never at
+// login), and at most once per user — loadProfile runs on every foreground refresh.
+let configuredFor = null;
+
 export async function initPurchases(userId) {
+  if (!userId || configuredFor === userId) return;
+  configuredFor = userId;
   try {
     const apiKey = Platform.OS === 'ios'
       ? Constants.expoConfig.extra.revenueCatIosKey
       : Constants.expoConfig.extra.revenueCatAndroidKey;
     await Purchases.configure({ apiKey, appUserID: userId });
   } catch (e) {
+    configuredFor = null; // allow a retry on the next profile load
     console.warn('RevenueCat init failed:', e);
   }
 }

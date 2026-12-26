@@ -97,7 +97,11 @@ app:
   ai:
     use-gemini-analyser: true  # set false to use Claude
   monetization:
-    # Max bill scans per calendar month for non-Pro users — tune here, no code change.
+    # Day 41: false = v1.0 free app — every feature open to everyone, the scan cap below
+    # applies to EVERYONE, no paywall/Pro UI, RevenueCat not started (AccessPolicy).
+    # true = the Days 31-38 subscription behaviour. Override on Railway: APP_MONETIZATION_ENABLED.
+    enabled: false
+    # Max bill scans per calendar month (non-Pro users when monetization is on; everyone when off).
     free-scan-limit: 30
   coach:
     # Pro weekly AI coach (Day 35). enabled=false skips the job entirely (no AI calls, no pushes).
@@ -112,7 +116,9 @@ app:
     zone: UTC
   referral:
     # Day 37 — bound by ReferralProperties (@ConfigurationProperties). enabled=false pauses redemption.
-    enabled: true
+    # Day 41: false while monetization is off — the reward is Pro days, which mean nothing then.
+    # The app hides all invite UI when this is false (UserProfileDto.referralsEnabled).
+    enabled: false
     referee-days: 14            # Pro days the new user gets after their first scan
     referrer-days: 30           # Pro days the inviter gets per qualified friend
     max-rewarded-referrals: 6   # referrer stops earning days after this many qualified friends

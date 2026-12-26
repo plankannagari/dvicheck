@@ -1,5 +1,6 @@
 package com.dvicheck.backend.service;
 
+import org.springframework.test.util.ReflectionTestUtils;
 import com.dvicheck.backend.dto.MonthlyReportDto;
 import com.dvicheck.backend.exception.DvicheckException;
 import com.dvicheck.backend.model.User;
@@ -7,6 +8,7 @@ import com.dvicheck.backend.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.openpdf.text.pdf.PdfReader;
@@ -40,6 +42,10 @@ class MonthlyReportPdfServiceTest {
 
     @Mock MonthlyReportService monthlyReportService;
     @Mock UserRepository userRepository;
+
+    // Existing tests describe the subscription behaviour (monetization ON, Days 31-38)
+
+    @Spy AccessPolicy accessPolicy = new AccessPolicy(true);
 
     @InjectMocks MonthlyReportPdfService service;
 
@@ -218,5 +224,19 @@ class MonthlyReportPdfServiceTest {
 
         assertValidPdf(pdf);
         verify(monthlyReportService).getMonthlyReport(userId, month);
+    }
+
+    // ---- Day 41: monetization off = PDF for everyone ----
+
+    @Test
+    void monetizationOff_freeUser_passesTheGate() {
+        ReflectionTestUtils.setField(service, "accessPolicy", new AccessPolicy(false));
+        user(false);
+
+        DvicheckException ex = assertThrows(DvicheckException.class,
+            () -> service.buildForUser(userId, "garbage"));
+
+        // Reaches month validation (400), i.e. no longer stopped by the Pro gate (402)
+        assertThat(ex.getErrorCode()).isEqualTo("BAD_REQUEST");
     }
 }

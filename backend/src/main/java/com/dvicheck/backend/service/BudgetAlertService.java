@@ -47,6 +47,7 @@ public class BudgetAlertService {
     private final UserRepository userRepository;
     private final BudgetAlertLogRepository budgetAlertLogRepository;
     private final NotificationService notificationService;
+    private final AccessPolicy accessPolicy;
 
     // Deliberately NOT @Transactional (Day 24 had it). With one wrapping transaction,
     // log-row INSERTs only hit the DB at commit — after this method returns, outside the
@@ -77,7 +78,7 @@ public class BudgetAlertService {
             YearMonth yearMonth = YearMonth.from(today);
             String period = yearMonth.toString();
             String monthName = today.format(MONTH_NAME_FORMAT);
-            boolean pro = user.isPro();
+            boolean pro = accessPolicy.hasFullAccess(user);
             int percent = (int) Math.round(report.budgetUsedPercent());
 
             sendThresholdAlert(user, report, today, yearMonth, period, monthName, pro, percent);
@@ -180,7 +181,7 @@ public class BudgetAlertService {
     @Transactional
     public BudgetAlertSettingsDto updateSettings(UUID userId, UpdateBudgetAlertSettingsRequest request) {
         User user = findUser(userId);
-        if (!user.isPro()) {
+        if (!accessPolicy.hasFullAccess(user)) {
             throw DvicheckException.proRequired("Custom budget alerts are a Pro feature");
         }
 
@@ -211,7 +212,7 @@ public class BudgetAlertService {
     // Free users always see the defaults and pace off, even if Pro-era values are
     // still stored — those come back automatically if they resubscribe
     private BudgetAlertSettingsDto toSettingsDto(User user) {
-        boolean pro = user.isPro();
+        boolean pro = accessPolicy.hasFullAccess(user);
         return new BudgetAlertSettingsDto(
             pro,
             effectiveThresholds(user),
@@ -230,7 +231,7 @@ public class BudgetAlertService {
      */
     public List<Integer> effectiveThresholds(User user) {
         String csv = user.getAlertThresholds();
-        if (!user.isPro() || csv == null || csv.isBlank()) {
+        if (!accessPolicy.hasFullAccess(user) || csv == null || csv.isBlank()) {
             return DEFAULT_THRESHOLDS;
         }
         List<Integer> parsed = Arrays.stream(csv.split(","))

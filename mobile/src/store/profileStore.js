@@ -5,6 +5,13 @@ import {
 import useToastStore from './toastStore';
 import useInsightsStore from './insightsStore';
 import { setProStatus } from '../analytics/analytics';
+import { initPurchases } from '../utils/purchases';
+
+// Day 41: while monetization is off the backend reports isPro=true for everyone (all
+// features open). Analytics keeps is_pro meaning "paying/bonus Pro", so send false then.
+function analyticsIsPro(profile) {
+  return profile?.isPro === true && profile?.monetizationEnabled !== false;
+}
 
 const useProfileStore = create((set, get) => ({
   profile: null,
@@ -24,7 +31,10 @@ const useProfileStore = create((set, get) => ({
       set(silent ? { profile: result } : { profile: result, isLoading: false });
       // Covers mount loads and PaywallScreen's post-purchase/restore refresh (both call
       // loadProfile). Backend isPro is authoritative; never throws.
-      setProStatus(result?.isPro === true);
+      setProStatus(analyticsIsPro(result));
+      // Day 41: RevenueCat only when subscriptions exist (an older backend without the
+      // field counts as "on"). Idempotent per user; never throws.
+      if (result?.monetizationEnabled !== false) initPurchases(result?.id).catch(() => {});
       // Chained here rather than at each call site, so every profile refresh —
       // Home/Profile mount and PaywallScreen's post-purchase/restore refresh —
       // also refreshes budget alerts (their isPro/thresholds follow the profile's).
@@ -82,7 +92,7 @@ const useProfileStore = create((set, get) => ({
     try {
       const result = await updatePreferences(prefs);
       set({ profile: result, isSaving: false });
-      setProStatus(result?.isPro === true); // PATCH response is a full profile too
+      setProStatus(analyticsIsPro(result)); // PATCH response is a full profile too
     } catch (error) {
       console.error('savePreferences error:', error);
       set({ error: 'Could not save your preferences.', isSaving: false });

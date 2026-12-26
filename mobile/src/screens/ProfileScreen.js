@@ -160,7 +160,8 @@ export default function ProfileScreen({ navigation }) {
             <Text style={styles.memberSince}>Member since {fmtDate(profile.createdAt)}</Text>
           </View>
 
-          {profile.isPro ? (
+          {/* Day 41: no Pro/upgrade UI while monetization is off (free app, nothing to buy) */}
+          {profile.monetizationEnabled !== false && (profile.isPro ? (
             <View style={styles.upgradeBtn}>
               <Text style={styles.upgradeBtnText}>✨ dvicheck Pro — active</Text>
             </View>
@@ -173,7 +174,7 @@ export default function ProfileScreen({ navigation }) {
             <Text style={styles.upgradeBtnText}>✨ Upgrade to Pro</Text>
             <Text style={styles.upgradeBtnArrow}>→</Text>
           </TouchableOpacity>
-          )}
+          ))}
 
           <Text style={styles.sectionLabel}>Preferences</Text>
           <View style={styles.prefsCard}>
@@ -269,6 +270,8 @@ export default function ProfileScreen({ navigation }) {
 
           <PrivacyCard />
 
+          {/* Day 41: invites hidden while app.referral.enabled=false (reward is Pro days) */}
+          {profile.referralsEnabled !== false && (
           <View style={styles.prefsCard}>
             <TouchableOpacity
               style={[styles.prefRow, styles.prefRowLast]}
@@ -281,6 +284,7 @@ export default function ProfileScreen({ navigation }) {
               <Text style={styles.referralChevron}>›</Text>
             </TouchableOpacity>
           </View>
+          )}
 
           <Text style={styles.sectionLabel}>Account</Text>
           <TouchableOpacity style={styles.signOutBtn} onPress={handleSignOut} activeOpacity={0.8}>

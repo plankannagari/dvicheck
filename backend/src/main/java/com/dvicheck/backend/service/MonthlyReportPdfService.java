@@ -59,13 +59,14 @@ public class MonthlyReportPdfService {
 
     private final MonthlyReportService monthlyReportService;
     private final UserRepository userRepository;
+    private final AccessPolicy accessPolicy;
 
     public byte[] buildForUser(UUID userId, String monthParam) {
         User user = userRepository.findById(userId)
             .orElseThrow(() -> DvicheckException.notFound("User"));
 
         // Before validating monthParam, so a free user always gets 402 whatever they send
-        if (!user.isPro()) {
+        if (!accessPolicy.hasFullAccess(user)) {
             throw DvicheckException.proRequired("Monthly PDF reports are a Pro feature");
         }
 

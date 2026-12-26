@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,6 +43,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("select count(u) from User u where (u.subscriptionExpiresAt is null or u.subscriptionExpiresAt <= :now) "
          + "and u.referralProUntil > :now")
     long countBonusOnly(@Param("now") Instant now);
+
+    // Weekly coach while monetization is off (Day 41): everyone with a bill in the week.
+    // Same week rule as CoachFactsBuilder: bills.purchase_date, BETWEEN inclusive.
+    @Query("select distinct b.user.id from Bill b where b.purchaseDate between :from and :to")
+    List<UUID> findUserIdsWithBillsBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
     // Admin overview (Day 38): one row of aggregates — [total, new7d, new30d, onboarded,
     // withPushToken, notificationsEnabled]. List<Object[]> avoids Spring Data's nested-array

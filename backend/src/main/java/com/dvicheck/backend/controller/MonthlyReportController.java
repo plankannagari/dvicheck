@@ -3,6 +3,7 @@ package com.dvicheck.backend.controller;
 import com.dvicheck.backend.dto.ApiResponse;
 import com.dvicheck.backend.dto.MonthlyReportDto;
 import com.dvicheck.backend.dto.SpendingTrendsDto;
+import com.dvicheck.backend.service.AccessPolicy;
 import com.dvicheck.backend.service.MonthlyReportPdfService;
 import com.dvicheck.backend.service.MonthlyReportService;
 import com.dvicheck.backend.service.SpendingTrendsService;
@@ -31,6 +32,7 @@ public class MonthlyReportController {
     private final SpendingTrendsService spendingTrendsService;
     private final UserService userService;
     private final MonthlyReportPdfService pdfService;
+    private final AccessPolicy accessPolicy;
 
     private static final int FREE_TREND_WEEKS = 2;
 
@@ -68,7 +70,7 @@ public class MonthlyReportController {
         // getTrends() stays untouched and keeps caching the full 8 weeks for everyone —
         // free users get a trimmed copy here, so the cache never holds a plan-specific shape
         SpendingTrendsDto trends = spendingTrendsService.getTrends(userId);
-        if (!userService.findById(userId).isPro()) {
+        if (!accessPolicy.hasFullAccess(userService.findById(userId))) {
             List<SpendingTrendsDto.WeeklyDataPoint> weeks = trends.weeks();
             // List.copyOf, not a subList view, so the response never aliases the cached list
             List<SpendingTrendsDto.WeeklyDataPoint> lastTwoWeeks =

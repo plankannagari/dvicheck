@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 import { registerForPushToken } from '../utils/notifications';
-import { initPurchases } from '../utils/purchases';
 import {
   identify, reset as resetAnalytics, track, EVENTS,
 } from '../analytics/analytics';
@@ -23,7 +22,7 @@ const useAuthStore = create((set) => ({
       console.error('Failed to save auth tokens:', error);
     }
     registerForPushToken(); // fire and forget — no await needed
-    initPurchases(userId).catch(() => {}); // fire and forget — same pattern as push token registration
+    // RevenueCat is started by profileStore.loadProfile, only when monetization is on (Day 41)
     // Analytics identity = the backend user UUID only (never `phone`). Never throws.
     identify(userId);
     track(EVENTS.LOGIN_COMPLETED, { method: 'phone_otp' });
@@ -61,7 +60,6 @@ const useAuthStore = create((set) => ({
       const userId = await SecureStore.getItemAsync('user_id');
       const stored = await SecureStore.getItemAsync('onboarding_completed');
       if (token && userId) {
-        initPurchases(userId).catch(() => {}); // fire and forget — same pattern as push token registration
         identify(userId); // session restore: re-identify, no LOGIN_COMPLETED event
         set({
           accessToken: token,

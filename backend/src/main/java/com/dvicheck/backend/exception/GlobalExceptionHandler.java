@@ -26,6 +26,8 @@ public class GlobalExceptionHandler {
             case "SERVICE_UNAVAILABLE" -> HttpStatus.SERVICE_UNAVAILABLE;
             // 402, not 403: the action is allowed, just not on the free plan
             case "PRO_REQUIRED"        -> HttpStatus.PAYMENT_REQUIRED;
+            // Day 41: monthly scan cap while monetization is off (nothing to buy, so not 402)
+            case "SCAN_LIMIT_REACHED"  -> HttpStatus.TOO_MANY_REQUESTS;
             default                    -> HttpStatus.BAD_REQUEST;
         };
         return error(status, ex.getErrorCode(), ex.getMessage());

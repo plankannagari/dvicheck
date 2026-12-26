@@ -13,5 +13,10 @@ public record UserProfileDto(
         Instant createdAt,
         BigDecimal budgetAmount,
         Boolean onboardingCompleted,
-        Boolean isPro
+        // Day 41: true = may use every feature (always true while monetization is off)
+        Boolean isPro,
+        // false = the app hides paywall/upgrade UI and does not start RevenueCat
+        Boolean monetizationEnabled,
+        // false = the app hides invite/referral UI (app.referral.enabled)
+        Boolean referralsEnabled
 ) {}

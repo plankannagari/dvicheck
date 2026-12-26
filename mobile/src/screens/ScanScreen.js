@@ -24,7 +24,7 @@ const CATEGORY_ORDER = ['ESSENTIAL', 'REDUCIBLE', 'AVOIDABLE', 'DUPLICATE'];
 // 400 = unreadable image / no text (OcrService), 503 = Vision unavailable,
 // 500 = server-side failure after OCR. Parser failures fall back silently server-side.
 function scanErrorType(err) {
-  if (err?.appError?.code === 'PRO_REQUIRED') return 'cap';
+  if (err?.appError?.code === 'PRO_REQUIRED' || err?.appError?.code === 'SCAN_LIMIT_REACHED') return 'cap';
   if (err?.appError?.isNetworkError) return 'network';
   const status = err?.response?.status;
   if (status === 400 || status === 503) return 'ocr';

@@ -1,5 +1,6 @@
 package com.dvicheck.backend.service;
 
+import com.dvicheck.backend.config.ReferralProperties;
 import com.dvicheck.backend.dto.UpdatePreferencesRequest;
 import com.dvicheck.backend.dto.UserProfileDto;
 import com.dvicheck.backend.exception.DvicheckException;
@@ -19,6 +20,8 @@ import java.util.UUID;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final AccessPolicy accessPolicy;
+    private final ReferralProperties referralProperties;
 
     @Transactional(readOnly = true)
     public UserProfileDto getProfile(UUID userId) {
@@ -73,7 +76,9 @@ public class UserService {
             user.getCreatedAt(),
             user.getBudgetAmount(),
             user.getOnboardingCompleted(),
-            user.isPro()
+            accessPolicy.hasFullAccess(user),
+            accessPolicy.monetizationEnabled(),
+            referralProperties.enabled()
         );
     }
 

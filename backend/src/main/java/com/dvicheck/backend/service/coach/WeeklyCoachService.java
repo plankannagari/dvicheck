@@ -5,6 +5,7 @@ import com.dvicheck.backend.model.User;
 import com.dvicheck.backend.model.WeeklyCoachMessage;
 import com.dvicheck.backend.repository.UserRepository;
 import com.dvicheck.backend.repository.WeeklyCoachMessageRepository;
+import com.dvicheck.backend.service.AccessPolicy;
 import com.dvicheck.backend.service.NotificationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -47,6 +48,7 @@ public class WeeklyCoachService {
     private final CoachFactsBuilder factsBuilder;
     private final CoachMessageGenerator generator;
     private final NotificationService notificationService;
+    private final AccessPolicy accessPolicy;
     private final boolean enabled;
 
     public WeeklyCoachService(WeeklyCoachMessageRepository coachRepository,
@@ -54,12 +56,14 @@ public class WeeklyCoachService {
                               CoachFactsBuilder factsBuilder,
                               CoachMessageGenerator generator,
                               NotificationService notificationService,
+                              AccessPolicy accessPolicy,
                               @Value("${app.coach.enabled:true}") boolean enabled) {
         this.coachRepository = coachRepository;
         this.userRepository = userRepository;
         this.factsBuilder = factsBuilder;
         this.generator = generator;
         this.notificationService = notificationService;
+        this.accessPolicy = accessPolicy;
         this.enabled = enabled;
     }
 
@@ -70,7 +74,11 @@ public class WeeklyCoachService {
             return;
         }
         LocalDate weekStart = completedWeekStart(today);
-        List<UUID> proUserIds = userRepository.findProUserIds(Instant.now());
+        // Monetization on: Pro users only. Off (v1.0 free app): everyone who spent that week
+        // (users with no bills would be skipped anyway - empty week = no message).
+        List<UUID> proUserIds = accessPolicy.monetizationEnabled()
+            ? userRepository.findProUserIds(Instant.now())
+            : userRepository.findUserIdsWithBillsBetween(weekStart, weekStart.plusDays(6));
 
         Map<Outcome, Integer> counts = new EnumMap<>(Outcome.class);
         int failed = 0;
@@ -112,7 +120,7 @@ public class WeeklyCoachService {
     public WeeklyCoachMessage getLatestReady(UUID userId) {
         User user = userRepository.findById(userId)
             .orElseThrow(() -> DvicheckException.notFound("User"));
-        if (!user.isPro()) {
+        if (!accessPolicy.hasFullAccess(user)) {
             throw DvicheckException.proRequired("The weekly coach is a Pro feature");
         }
         // Constructor, not notFound(): that factory appends " not found" to its argument

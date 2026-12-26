@@ -1,5 +1,6 @@
 package com.dvicheck.backend.service;
 
+import org.springframework.test.util.ReflectionTestUtils;
 import com.dvicheck.backend.dto.MonthlyReportDto;
 import com.dvicheck.backend.model.BudgetAlertLog;
 import com.dvicheck.backend.model.User;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -47,6 +49,10 @@ class BudgetAlertServiceTest {
     @Mock UserRepository userRepository;
     @Mock BudgetAlertLogRepository budgetAlertLogRepository;
     @Mock NotificationService notificationService;
+
+    // Existing tests describe the subscription behaviour (monetization ON, Days 31-38)
+
+    @Spy AccessPolicy accessPolicy = new AccessPolicy(true);
 
     @InjectMocks BudgetAlertService service;
 
@@ -295,5 +301,19 @@ class BudgetAlertServiceTest {
 
         user.setAlertThresholds("   ");
         assertThat(service.effectiveThresholds(user)).containsExactly(80, 100);
+    }
+
+    // ---- Day 41: monetization off = custom alerts for everyone ----
+
+    @Test
+    void monetizationOff_freeUser_getsCustomThresholds() {
+        ReflectionTestUtils.setField(service, "accessPolicy", new AccessPolicy(false));
+        user(false, "50,70,90,100", false);
+        report("78.00", "100.00", 78.0);
+
+        service.checkAt(userId, MID_OCTOBER);
+
+        assertThat(onlyPushBody()).startsWith("You've used 78% of your October budget");
+        assertThat(savedLogs()).containsExactly("THRESHOLD/50/2026-10", "THRESHOLD/70/2026-10");
     }
 }

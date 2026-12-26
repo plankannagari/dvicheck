@@ -99,7 +99,11 @@ function currentPeriod() {
 async function unblockIfLimitLifted() {
   const queue = await getQueue();
   if (!queue.some((q) => q.blocked)) return;
-  const isPro = useProfileStore.getState().profile?.isPro === true || await isProOnDevice();
+  // Day 41: while monetization is off everyone reads isPro=true but the cap still applies
+  // to all, so only the new month releases blocked items then.
+  const profile = useProfileStore.getState().profile;
+  const isPro = profile?.monetizationEnabled !== false
+    && (profile?.isPro === true || await isProOnDevice());
   const period = currentPeriod();
   const updated = queue.map((q) =>
     q.blocked && (isPro || q.blockedPeriod !== period)
@@ -141,7 +145,8 @@ export async function processQueue() {
         // 402 PRO_REQUIRED: not a transient failure, so no retryCount bump. Every
         // remaining item would get the same 402, so block them all now rather than
         // uploading each one just to be rejected, and stop.
-        if (err?.response?.status === 402) {
+        // Day 41: 429 SCAN_LIMIT_REACHED is the same monthly cap while monetization is off
+        if (err?.response?.status === 402 || err?.appError?.code === 'SCAN_LIMIT_REACHED') {
           const lastError = err.response.data?.message || 'Upgrade required';
           const remainingIds = new Set(queue.slice(queue.indexOf(item)).map((q) => q.id));
           // Re-read for the same reason as below — never write back a stale snapshot
@@ -183,7 +188,10 @@ export async function processQueue() {
     // second showToast() would just replace the first.
     const blocked = (await getQueue()).filter((q) => q.blocked).length;
     const syncedMsg = `${synced} receipt${synced !== 1 ? 's' : ''} synced`;
-    const blockedMsg = `${blocked} receipt${blocked !== 1 ? 's are' : ' is'} waiting — upgrade to Pro to sync them`;
+    const waiting = `${blocked} receipt${blocked !== 1 ? 's are' : ' is'} waiting`;
+    const blockedMsg = useProfileStore.getState().profile?.monetizationEnabled === false
+      ? `${waiting} — they'll sync when your monthly scans reset`
+      : `${waiting} — upgrade to Pro to sync them`;
     if (blocked > 0) {
       useToastStore.getState().showToast(
         synced > 0 ? `${syncedMsg} · ${blockedMsg}` : blockedMsg, 'info', 4000);
