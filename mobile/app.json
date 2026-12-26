@@ -59,7 +59,11 @@
     ],
     "extra": {
       "revenueCatIosKey": "test_pcXVYCsrELqFSigQDUpwrmNQkzx",
-      "revenueCatAndroidKey": "test_pcXVYCsrELqFSigQDUpwrmNQkzx"
-    }
+      "revenueCatAndroidKey": "test_pcXVYCsrELqFSigQDUpwrmNQkzx",
+      "eas": {
+        "projectId": "7392c4c2-7dbb-483a-a97b-e46d5f98c20b"
+      }
+    },
+    "owner": "dvicheck"
   }
 }

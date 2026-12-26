@@ -70,6 +70,9 @@ const useAuthStore = create((set) => ({
           onboardingCompleted: stored === '1',
           isLoading: false,
         });
+        // Day 41: also on session restore, not only at login — tokens change (reinstall,
+        // new build) and already-signed-in users would otherwise never register one.
+        registerForPushToken(); // fire and forget, never throws
       } else {
         set({ isLoading: false });
       }
